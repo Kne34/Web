@@ -14,6 +14,13 @@ Client
 
 The API Gateway validates JWT access tokens and injects `X-User-ID` into proxied requests. Downstream services trust this header for user identity.
 
+Each service follows a layered architecture:
+
+```
+Controller → Service → Repository → Database
+    ↑ DTOs               ↑ Models
+```
+
 ## Services
 
 ### API Gateway (`Backend/api-gateway`)
@@ -55,67 +62,61 @@ cd Backend
 docker-compose up --build
 ```
 
-This starts PostgreSQL and the auth-service. The auth service will be available at `http://localhost:8081`.
+This starts two PostgreSQL instances, the auth-service, and the upload-service.
+
+| Service | URL |
+|---------|-----|
+| Auth Service | http://localhost:8081 |
+| Upload Service | http://localhost:8082 |
+| Auth DB (PostgreSQL) | localhost:5433 |
+| Upload DB (PostgreSQL) | localhost:5434 |
 
 ### Run Locally
 
-Each service can be run independently. Copy the example env vars below into a `.env` file inside each service directory.
+Copy `.env.example` to `.env` inside each service directory, fill in the values, then run:
 
-**Auth Service**
 ```bash
-cd Backend/auth-service
-# create .env (see Environment Variables below)
-go run main.go
-```
-
-**Upload Service**
-```bash
-cd Backend/upload-service
-# create .env
-go run main.go
-```
-
-**API Gateway**
-```bash
-cd Backend/api-gateway
-# create .env
-go run main.go
+cd Backend/auth-service && go run main.go
+cd Backend/upload-service && go run main.go
+cd Backend/api-gateway && go run main.go
 ```
 
 ## Environment Variables
 
-### Auth Service (`Backend/auth-service/.env`)
+Each service has a `.env.example` file. Copy it to `.env` and update the values.
+
+### Auth Service
 ```env
 DB_HOST=localhost
 DB_USER=postgres
-DB_PASSWORD=your_password
+DB_PASSWORD=your-db-password
 DB_NAME=authdb
 DB_PORT=5432
-ACCESS_TOKEN_SECRET=your-access-secret
-REFRESH_TOKEN_SECRET=your-refresh-secret
+ACCESS_TOKEN_SECRET=your-access-token-secret
+REFRESH_TOKEN_SECRET=your-refresh-token-secret
 PORT=8081
 ENV=development
 ```
 
-### Upload Service (`Backend/upload-service/.env`)
+### Upload Service
 ```env
 DB_HOST=localhost
 DB_USER=postgres
-DB_PASSWORD=your_password
+DB_PASSWORD=your-db-password
 DB_NAME=uploaddb
 DB_PORT=5432
-ACCESS_TOKEN_SECRET=your-access-secret
-REFRESH_TOKEN_SECRET=your-refresh-secret
+ACCESS_TOKEN_SECRET=your-access-token-secret
+REFRESH_TOKEN_SECRET=your-refresh-token-secret
 PORT=8082
 ```
 
-### API Gateway (`Backend/api-gateway/.env`)
+### API Gateway
 ```env
+PORT=8080
 AUTH_SERVICE_URL=http://localhost:8081
 UPLOAD_SERVICE_URL=http://localhost:8082
 CHAT_SERVICE_URL=http://localhost:8083
-ACCESS_TOKEN_SECRET=your-access-secret
-PORT=8080
+ACCESS_TOKEN_SECRET=your-access-token-secret
 ```
 
 > `ACCESS_TOKEN_SECRET` must be the same value across all services.
@@ -129,19 +130,27 @@ Web/
 │   ├── api-gateway/
 │   │   └── main.go
 │   ├── auth-service/
+│   │   ├── controllers/    # HTTP binding & response
+│   │   ├── dtos/           # Request & response structs
+│   │   ├── services/       # Business logic
+│   │   ├── repository/     # GORM queries
+│   │   ├── models/         # User, RefreshToken
+│   │   ├── middleware/     # JWT validation
 │   │   ├── config/
 │   │   ├── database/
-│   │   ├── handlers/   # register, login, refresh, logout, profile
-│   │   ├── middleware/ # JWT generation & validation
-│   │   ├── models/     # User, RefreshToken
+│   │   ├── Dockerfile
 │   │   └── main.go
 │   └── upload-service/
+│       ├── controllers/    # HTTP binding & response
+│       ├── dtos/           # Request & response structs
+│       ├── services/       # Business logic
+│       ├── repository/     # GORM queries
+│       ├── models/         # File
 │       ├── config/
 │       ├── database/
-│       ├── handlers/   # upload, list, download, delete
-│       ├── models/     # File
+│       ├── Dockerfile
 │       └── main.go
-└── Frontend/           # Not yet implemented
+└── Frontend/               # Not yet implemented
 ```
 
 ## Tech Stack
